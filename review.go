@@ -24,6 +24,11 @@ const (
 	colorBlack = "black"
 )
 
+var (
+	ErrNoEvaluation   = &ErrEngineFailure{Reason: "engine returned no evaluations"}
+	ErrNotInitialized = &ErrEngineFailure{Reason: "reviewer not initialized; use New()"}
+)
+
 // MoveEvaluation holds the engine's evaluation for a single candidate move.
 type MoveEvaluation struct {
 	// MateIn is non-nil when this candidate leads to a forced-mate sequence.
@@ -130,7 +135,7 @@ func New(stockfishPath string, opts ...Option) (*Reviewer, error) {
 // Close shuts down the underlying Stockfish engine process.
 func (r *Reviewer) Close() error {
 	if r.engine == nil {
-		return &ErrEngineFailure{Reason: "reviewer not initialized; use New()"}
+		return ErrNotInitialized
 	}
 
 	return r.engine.Close()
@@ -149,7 +154,7 @@ func (r *Reviewer) Close() error {
 // Returns ErrEngineFailure when communication with the engine fails.
 func (r *Reviewer) ReviewGame(ctx context.Context, pgn string) ([]MoveReview, error) {
 	if r.engine == nil {
-		return nil, &ErrEngineFailure{Reason: "reviewer not initialized; use New()"}
+		return nil, ErrNotInitialized
 	}
 
 	gi, err := parsePGN(pgn)
@@ -411,11 +416,11 @@ func (r *Reviewer) analyzePosition(ctx context.Context, initialFEN string, moves
 
 				return []MoveEvaluation{{MateIn: &mateVal, Score: -mateScoreSentinel}}, nil
 			default:
-				return nil, &ErrEngineFailure{Reason: "engine returned no evaluations"}
+				return nil, ErrNoEvaluation
 			}
 		}
 
-		return nil, &ErrEngineFailure{Reason: "engine returned no evaluations"}
+		return nil, ErrNoEvaluation
 	}
 
 	result := make([]MoveEvaluation, 0, maxPV)
@@ -441,7 +446,7 @@ func (r *Reviewer) analyzePosition(ctx context.Context, initialFEN string, moves
 	}
 
 	if len(result) == 0 {
-		return nil, &ErrEngineFailure{Reason: "engine returned no evaluations"}
+		return nil, ErrNoEvaluation
 	}
 
 	// Enforce that result[0] is always PV1. If the engine emitted info lines for
@@ -496,7 +501,7 @@ func (r *Reviewer) applyEngineOptions() error {
 // Returns ErrEngineFailure when communication with the engine fails.
 func (r *Reviewer) ReviewGameFull(ctx context.Context, pgn string) (GameResult, error) {
 	if r.engine == nil {
-		return GameResult{}, &ErrEngineFailure{Reason: "reviewer not initialized; use New()"}
+		return GameResult{}, ErrNotInitialized
 	}
 
 	gi, err := parsePGN(pgn)
@@ -535,7 +540,7 @@ func (r *Reviewer) ReviewGameStream(ctx context.Context, pgn string) (moves <-ch
 	errsCh := make(chan error, 1)
 
 	if r.engine == nil {
-		errsCh <- &ErrEngineFailure{Reason: "reviewer not initialized; use New()"}
+		errsCh <- ErrNotInitialized
 
 		close(errsCh)
 		close(movesCh)
@@ -589,7 +594,7 @@ func (r *Reviewer) ReviewGameFullStream(ctx context.Context, pgn string) (moves 
 	summariesCh := make(chan GameSummary, 1)
 
 	if r.engine == nil {
-		errsCh <- &ErrEngineFailure{Reason: "reviewer not initialized; use New()"}
+		errsCh <- ErrNotInitialized
 
 		close(errsCh)
 		close(movesCh)
