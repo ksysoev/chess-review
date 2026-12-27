@@ -20,9 +20,11 @@ func getTestPositions(t *testing.T, fen, uciMove string) (beforePos, afterPos *c
 	game := chess.NewGame(fenOpt)
 	beforePos = game.Position()
 
-	for _, m := range beforePos.ValidMoves() {
-		if moveToUCI(&m) == uciMove {
-			move = &m
+	moves := beforePos.ValidMoves()
+
+	for i := range moves {
+		if moveToUCI(&moves[i]) == uciMove {
+			move = &moves[i]
 			break
 		}
 	}
